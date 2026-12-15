@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study Plan - Full-Stack & AI</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--line:#334155;--txt:#e2e8f0;--mut:#94a3b8;--acc:#38bdf8;--ok:#22c55e;--wk:#f59e0b}
+:root[data-theme=light]{--bg:#f1f5f9;--card:#fff;--line:#cbd5e1;--txt:#0f172a;--mut:#64748b;--acc:#0284c7}
+:root[data-theme=light] .day.today{background:#e0f2fe}
+.hd{display:flex;justify-content:space-between;align-items:flex-start}
+#theme{font-size:13px;padding:6px 12px;white-space:nowrap}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--txt)}
+main{max-width:900px;margin:0 auto;padding:20px}
+h1{margin:0 0 4px;font-size:24px}
+.sub{color:var(--mut);margin-bottom:16px}
+.top{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px;position:sticky;top:0;z-index:5}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:var(--ok);width:0;transition:width .3s}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;color:var(--mut);font-size:13px}
+input[type=date],button{background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font:inherit}
+button{cursor:pointer}button:hover{border-color:var(--acc)}
+details.week{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:12px}
+details.week>summary{cursor:pointer;padding:14px 16px;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:10px}
+.goal{color:var(--mut);font-weight:400;font-size:13px;display:block}
+.pct{color:var(--acc);white-space:nowrap}
+.day{border-top:1px solid var(--line);padding:10px 16px}
+.day.today{box-shadow:inset 3px 0 var(--acc);background:#0b2a3f}
+.day.weekend h4 span.t{color:var(--wk)}
+.day h4{margin:0 0 6px;font-size:14px;display:flex;justify-content:space-between}
+.day h4 span.t{color:var(--acc)}
+label{display:flex;gap:8px;align-items:flex-start;padding:3px 0;cursor:pointer}
+label input{margin-top:5px;accent-color:var(--ok)}
+label.done span{text-decoration:line-through;color:var(--mut)}
+.h{margin-left:auto;color:var(--mut);font-size:12px;white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+  <div class="hd"><h1>Study Plan: Frontend &rarr; Full-Stack &amp; AI</h1><button id="theme" title="Toggle light/dark"></button></div>
+  <div class="sub">Sun–Thu: 3h/day. Fri–Sat: 6h/day. 12 weeks, 27h/week (324h total).</div>
+  <div class="top">
+    <div class="row"><b id="pt" style="color:var(--txt)"></b><span id="hrs"></span></div>
+    <div class="bar"><i id="pb"></i></div>
+    <div class="row">
+      <span></span>
+          </div>
+  </div>
+  <div id="app"></div>
+</main>
+<script>
+// Each week: weekday focus (Sun-Thu), weekend [Fri, Sat] {learn, build}
+const W=[
+{t:"TypeScript deep dive + Node.js basics",g:"Make TS solid and understand the Node runtime",
+ d:["Advanced types: generics, utility types, narrowing","Node.js runtime: event loop, modules, process","fs, path, streams, buffers","npm, package.json, env vars, dotenv, tsconfig for Node","Async patterns: promises, async/await, error handling"],
+ e:[{l:"Node HTTP module and routing from scratch",b:"CLI tool in TypeScript (e.g. file organizer)"},{l:"Express basics + middleware",b:"Mini REST API (notes) with in-memory store"}]},
+{t:"REST API design with Node",g:"Build clean, validated, tested APIs",
+ d:["REST principles, status codes, resource naming","Express routers, controllers, error middleware","Validation with Zod","Testing with Vitest/Jest + Supertest","Logging, CORS, rate limiting, security headers"],
+ e:[{l:"API design review, OpenAPI/Swagger",b:"Tasks API with validation and tests"},{l:"Pagination, filtering, sorting",b:"Finish API, write README, push to GitHub"}]},
+{t:"NestJS core",g:"Understand Nest architecture",
+ d:["Modules, controllers, providers","Dependency injection in depth","DTOs, pipes, class-validator","Guards, interceptors, filters","Configuration module, env validation"],
+ e:[{l:"Nest CLI project structure, best practices",b:"Rebuild Tasks API in NestJS"},{l:"Swagger in Nest, custom decorators",b:"Add config, logging, global error handling"}]},
+{t:"NestJS auth + testing",g:"Secure, tested backend",
+ d:["JWT auth with Passport","Refresh tokens, password hashing (argon2/bcrypt)","Role-based access (RBAC) with guards","Unit tests with Nest Testing module","E2E tests"],
+ e:[{l:"OAuth basics, session vs JWT trade-offs",b:"Auth module: register, login, refresh, roles"},{l:"WebSocket gateways in Nest (use your WS experience)",b:"Realtime notifications endpoint"}]},
+{t:"PostgreSQL",g:"Solid SQL and schema design",
+ d:["SQL basics: SELECT, WHERE, JOIN, GROUP BY","Schema design, normalization, constraints","Indexes and EXPLAIN ANALYZE","Transactions, isolation levels","CTEs, window functions, JSONB"],
+ e:[{l:"Practice SQL problems (pgexercises / SQLBolt)",b:"Design schema for a warehouse/orders domain (inspired by your OMS/WMS work)"},{l:"Migrations and seeding",b:"Write 20 realistic queries + optimize with indexes"}]},
+{t:"ORM + full API project",g:"Connect Nest to Postgres",
+ d:["Prisma: schema, client, migrations","Relations, includes, transactions in Prisma","Nest + Prisma integration, repository pattern","Pagination, search, soft delete","Seed data, testing with a test database"],
+ e:[{l:"Prisma vs TypeORM vs Drizzle, pick and justify",b:"Orders &amp; Inventory API (NestJS + Postgres + JWT)"},{l:"Reporting/export endpoints (CSV)",b:"Finish API, Swagger docs, tests, README"}]},
+{t:"Docker + Redis",g:"Containerize and cache",
+ d:["Docker basics: images, containers, volumes","Writing Dockerfiles, multi-stage builds","docker-compose: app + Postgres + Redis","Redis data types, TTL, caching patterns","Queues with BullMQ, rate limiting with Redis"],
+ e:[{l:"Docker networking, healthchecks, env handling",b:"Dockerize Orders API with compose"},{l:"CI with GitHub Actions: lint, test, build image",b:"Add Redis caching + background job (BullMQ)"}]},
+{t:"Python for AI",g:"Be productive in Python",
+ d:["Python syntax, data structures, comprehensions","Functions, classes, typing, venv/uv","Files, JSON, HTTP with requests/httpx","Async Python, asyncio","FastAPI basics + Pydantic"],
+ e:[{l:"Python practice problems, pytest",b:"FastAPI service with 3 endpoints + tests"},{l:"Pandas/NumPy essentials",b:"Data script: clean and summarize a dataset"}]},
+{t:"LLM integration",g:"Call LLMs reliably from apps",
+ d:["LLM concepts: tokens, context, temperature, costs","Prompt engineering and system prompts","OpenAI/Anthropic SDK: chat, streaming","Structured output and JSON schema validation","Tool/function calling"],
+ e:[{l:"Prompt evaluation, retries, error handling",b:"Streaming chat app: Next.js frontend + NestJS backend"},{l:"Conversation memory, token budgeting",b:"Add history stored in Postgres and auth"}]},
+{t:"RAG",g:"Retrieval-augmented generation end to end",
+ d:["Embeddings and vector similarity","pgvector setup and similarity queries","Chunking strategies and document loaders","Retrieval, reranking, hybrid search","Prompting with context, citations, guardrails"],
+ e:[{l:"RAG evaluation: recall, faithfulness, test set",b:"Ingestion pipeline: upload PDF → chunks → embeddings"},{l:"Query pipeline and caching with Redis",b:"Chat over your documents with sources (Next.js UI)"}]},
+{t:"AI agents",g:"Build agents with tools",
+ d:["Agent loop: reason, act, observe","Tool design and schemas","LangChain / LangGraph or Vercel AI SDK basics","Planning, memory, multi-step workflows","Observability, evals, safety, cost limits"],
+ e:[{l:"MCP basics, agent frameworks comparison",b:"Agent with tools: DB query, web search, calculator"},{l:"Human-in-the-loop and approvals",b:"Agent for ops tasks: query orders/inventory in natural language"}]},
+{t:"Capstone + CV and portfolio",g:"Ship one polished AI product and update your CV",
+ d:["Plan capstone scope, schema, architecture diagram","Capstone: backend features","Capstone: frontend (Next.js) features","Deploy: Docker, cloud host, env, monitoring","Update CV, LinkedIn, GitHub README, write case study"],
+ e:[{l:"System design review: caching, queues, scaling",b:"Capstone: integrate AI features end to end"},{l:"Interview prep: Node, SQL, system design, AI questions",b:"Polish, demo video, publish, apply to roles"}]}
+];
+const DN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+// day tasks: [text, hours]
+function weekday(f){return[["Learn: "+f,1],["Practice: hands-on exercises for today's topic",1.5],["Review: notes + commit code to GitHub",0.5]]}
+function weekend(e){return[["Learn: "+e.l,1.5],["Build: "+e.b,3],["Debug, refactor, tests, docs",1],["Weekly review and plan next week",0.5]]}
+const days=[];
+W.forEach((w,wi)=>{
+  w.d.forEach((f,i)=>days.push({w:wi,n:i,name:DN[i],wk:false,tasks:weekday(f)}));
+  w.e.forEach((e,i)=>days.push({w:wi,n:5+i,name:DN[5+i],wk:true,tasks:weekend(e)}));
+});
+const S=JSON.parse(localStorage.getItem("plan2")||"{}");
+const save=()=>localStorage.setItem("plan2",JSON.stringify(S));
+const startEl={value:defStart()};
+function defStart(){const d=new Date();d.setDate(d.getDate()-d.getDay());return d.toISOString().slice(0,10)}
+
+const dateOf=(d)=>{const x=new Date(startEl.value+"T00:00");x.setDate(x.getDate()+d.w*7+d.n);return x};
+const fmt=x=>x.toLocaleDateString(undefined,{month:"short",day:"numeric"});
+const sameDay=(a,b)=>a.toDateString()===b.toDateString();
+function render(){
+  const open=[...document.querySelectorAll("details.week")].map(x=>x.open);
+  const app=document.getElementById("app");app.innerHTML="";
+  const today=new Date();let curW=-1;
+  for(let i=0;i<W.length&&curW<0;i++){if(days.some(d=>d.w===i&&d.tasks.some((_,ti)=>!S[`${d.w}-${d.n}-${ti}`])))curW=i}
+  W.forEach((w,wi)=>{
+    const det=document.createElement("details");det.className="week";
+    det.open=open.length?open[wi]:wi===Math.max(curW,0);
+    det.innerHTML=`<summary><span>Week ${wi+1}: ${w.t}<span class="goal">${w.g}</span></span><span class="pct" id="wp${wi}"></span></summary>`;
+    days.filter(d=>d.w===wi).forEach(d=>{
+      const el=document.createElement("div");
+      const hrs=d.tasks.reduce((a,t)=>a+t[1],0);
+      el.className="day"+(d.wk?" weekend":"");
+      el.innerHTML=`<h4><span>Part ${d.n+1}</span><span class="t">${hrs}h</span></h4>`;
+      d.tasks.forEach((t,ti)=>{
+        const id=`${d.w}-${d.n}-${ti}`,l=document.createElement("label");
+        l.className=S[id]?"done":"";
+        l.innerHTML=`<input type="checkbox" ${S[id]?"checked":""}><span>${t[0]}</span><span class="h">${t[1]}h</span>`;
+        l.querySelector("input").onchange=e=>{if(e.target.checked)S[id]=1;else delete S[id];save();l.className=S[id]?"done":"";stats()};
+        el.appendChild(l);
+      });
+      det.appendChild(el);
+    });
+    det.addEventListener("toggle",()=>{if(det.open)document.querySelectorAll("details.week").forEach(x=>{if(x!==det)x.open=false})});
+    app.appendChild(det);
+  });
+  stats();
+}
+function stats(){
+  let tot=0,done=0,cnt=0,dc=0;const wt={},wd={};
+  days.forEach(d=>d.tasks.forEach((t,ti)=>{
+    tot+=t[1];cnt++;wt[d.w]=(wt[d.w]||0)+t[1];
+    if(S[`${d.w}-${d.n}-${ti}`]){done+=t[1];dc++;wd[d.w]=(wd[d.w]||0)+t[1]}
+  }));
+  W.forEach((_,i)=>{const e=document.getElementById("wp"+i);if(e)e.textContent=Math.round(100*(wd[i]||0)/wt[i])+"%"});
+  const p=Math.round(100*done/tot);
+  document.getElementById("pt").textContent=`Progress: ${p}% (${dc}/${cnt} tasks)`;
+  document.getElementById("hrs").textContent=`${done}h of ${tot}h studied`;
+  document.getElementById("pb").style.width=p+"%";
+}
+const tb=document.getElementById("theme");
+function setTheme(m){document.documentElement.dataset.theme=m;localStorage.setItem("theme",m);tb.textContent=m==="dark"?"Light mode":"Dark mode"}
+setTheme(localStorage.getItem("theme")||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"));
+tb.onclick=()=>setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
+render();
+</script>
+</body>
+</html>
